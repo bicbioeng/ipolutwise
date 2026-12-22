@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>iPolutWise</title>
+<meta name="claude:search" content="A four-screen phone app for checking household pollution. Take a photo and every surface is colour-coded by material, pick a plastic or fabric item, set its temperature, time, size and how often it's used, and see an estimate of the microplastics it releases from a regression on sample study data. A home dashboard adds sample radon readings with safety flags, a quantum sensing placeholder, tips and a chat helper.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#9b3df5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121018);--ink:light-dark(#16141c,#f2f0f7);--mute:light-dark(#5d5a68,#a9a5b8);--card:light-dark(#f3f1f8,#1d1a26);--line:light-dark(#dedbe8,#2e2a3b);--acc:#9b3df5;--ok:#1f9d55;--warn:#d98a00;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+nav ol{list-style:none;margin:0 auto;max-width:1100px;padding:8px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+nav .st{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;justify-content:center;color:var(--mute);font-size:13px;font-weight:600;text-align:center;line-height:1.2}
+nav .st b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-size:13px}
+nav .st.done b{background:var(--line);color:var(--ink)}
+nav .st[aria-current=step]{color:var(--ink)}
+nav .st[aria-current=step] b{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.chips button{min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:15px}
+.chips button[aria-checked=true],.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.lbl{display:grid;gap:6px;font-weight:600;max-width:320px}
+.screen[hidden]{display:none}
+header{margin:4px 0 14px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0 0 4px;font-weight:800}
+header p{margin:0;color:var(--mute);max-width:65ch}
+h2{font-size:20px;margin:0 0 8px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+#stage{position:relative;background:#0b0a10;border-radius:16px;overflow:hidden;min-height:46vh;display:grid;place-items:center}
+#stage.has{min-height:0}
+#view{display:none;width:100%;height:auto;touch-action:manipulation}
+#stage.has #view{display:block}
+#empty{color:#cfcadf;text-align:center;padding:28px;max-width:420px}
+#empty svg{width:min(260px,70%);height:auto;margin-bottom:12px}
+#stage.has #empty,#stage.live #empty,#stage.live #view{display:none}
+#liveWrap{display:none;position:relative;width:100%}
+#stage.live{min-height:0}
+#stage.live #liveWrap{display:block}
+#liveVideo{display:block;width:100%;height:auto}
+#liveOv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#liveBar{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(14,12,20,.88);color:#fff;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+#liveBar .lb{display:flex;gap:8px}
+#liveBar button{min-height:40px;font-size:14px}
+#busy{position:absolute;inset:auto 12px 12px 12px;background:rgba(14,12,20,.88);color:#fff;border-radius:12px;padding:12px 14px;display:none}
+#busy.on{display:block}
+.bar{height:6px;background:#3a3550;border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+#tip{position:absolute;background:rgba(14,12,20,.92);color:#fff;border-radius:10px;padding:8px 10px;font-size:14px;pointer-events:none;display:none;max-width:240px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+button,.btn{font:inherit;font-weight:600;min-height:48px;border-radius:14px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;text-decoration:none}
+.pri{background:var(--acc);color:#fff}
+.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;color:var(--mute);font-size:15px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:40px;border-radius:9px;background:none;color:var(--mute);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+input[type=range]{accent-color:var(--acc);width:100%;height:32px}
+#op{width:140px}
+#summary{margin:0 0 12px;color:var(--mute)}
+#summary b{color:var(--ink)}
+#legend{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#legend li button{width:100%;min-height:44px;background:none;color:var(--ink);padding:4px 6px;border-radius:10px;font-weight:400;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;text-align:left}
+#legend li button[aria-pressed=true]{background:var(--bg);outline:2px solid var(--acc)}
+.sw{width:18px;height:18px;border-radius:5px;display:inline-block}
+#legend .pc{font-variant-numeric:tabular-nums;font-weight:600}
+#legend .b{grid-column:2/4;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+#legend .b i{display:block;height:100%}
+#pick .k{font-weight:800;font-size:18px}
+#pick p{margin:4px 0 0;color:var(--mute)}
+#pick button{margin-top:10px;width:100%}
+#items{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#items li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center}
+#items button{min-height:40px;font-size:15px}
+.form{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.form label{display:grid;gap:6px;font-weight:600}
+.form small{font-weight:400;color:var(--mute)}
+select,input[type=number],input[type=text],textarea{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;width:100%}
+textarea{min-height:140px;font-family:ui-monospace,monospace;font-size:13px}
+.val{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:800}
+.big{font-size:clamp(40px,10vw,68px);line-height:1;font-weight:800;margin:6px 0;font-variant-numeric:tabular-nums}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpis div{background:var(--bg);border-radius:12px;padding:12px}
+.kpis b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpis span{color:var(--mute);font-size:14px}
+.bars{display:grid;gap:8px}
+.bars .r{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bars .t{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--mute)}
+.bars .me .t i{background:var(--acc)}
+.bars .me{font-weight:800}
+.note{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;color:#fff}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.tbd{background:#5f6670}
+#radonChart{width:100%;height:180px;display:block}
+ul.tips{margin:0;padding-left:20px}ul.tips li{margin:6px 0}
+.arch{display:grid;gap:10px}
+.arch .layer{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+.arch .layer b{color:var(--acc)}
+.arch .chips{display:flex;flex-wrap:wrap;gap:6px}
+.arch .chips span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px}
+.arch .chips span.on{border-color:var(--acc)}
+#chatLog{display:grid;gap:8px;max-height:340px;overflow:auto;margin-bottom:10px}
+#chatLog p{margin:0;padding:10px 12px;border-radius:12px;background:var(--bg);white-space:pre-wrap}
+#chatLog p.me{background:var(--acc);color:#fff;justify-self:end;max-width:85%}
+.chatrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.next{display:flex;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
+details summary{cursor:pointer;font-weight:600;padding:10px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.err{color:var(--bad)}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<nav aria-label="Progress"><ol>
+  <li><span class="st" data-s="detect"><b>1</b>Place and photo</span></li>
+  <li><span class="st" data-s="variables"><b>2</b>How it's used</span></li>
+  <li><span class="st" data-s="estimate"><b>3</b>Release</span></li>
+  <li><span class="st" data-s="home"><b>4</b>Overview</span></li>
+</ol></nav>
+<main>
+
+<!-- ============ 1. DETECT ============ -->
+<section class="screen" id="detect">
+<header><h1>Where are you scanning?</h1><p>Tell us about the place, then take a photo. Every surface gets coloured by material so you can pick the plastic and fabric items to estimate.</p></header>
+<div class="card">
+  <h2>This is a…</h2>
+  <div class="chips" id="placeChips" role="radiogroup" aria-label="Place"></div>
+  <label class="lbl"><span>How many <span id="peopleLabel">people</span>?</span><input id="people" type="number" min="1" max="100000" inputmode="numeric"></label>
+</div>
+<div class="grid">
+<div>
+  <div id="stage">
+    <div id="empty">
+      <svg viewBox="0 0 260 170" aria-hidden="true"><rect width="260" height="170" rx="10" fill="#ff8fc8"/><rect y="120" width="260" height="50" fill="#5be04a"/><rect x="20" y="20" width="70" height="60" fill="#22d3e6"/><rect x="40" y="88" width="150" height="12" fill="#ff8a1f"/><rect x="50" y="100" width="10" height="40" fill="#ff8a1f"/><rect x="170" y="100" width="10" height="40" fill="#ff8a1f"/><rect x="95" y="62" width="50" height="26" fill="#9b3df5"/><rect x="150" y="70" width="22" height="18" fill="#ffe11a"/><circle cx="222" cy="98" r="18" fill="#0a9a5a"/><rect x="212" y="112" width="20" height="28" fill="#4a6fa5"/></svg>
+      <div>Take a photo of a kitchen counter, a shelf or a room to start.</div>
+    </div>
+    <img id="view" alt="Your photo, colour-coded by material">
+    <div id="liveWrap"><video id="liveVideo" playsinline muted autoplay></video><canvas id="liveOv" aria-hidden="true"></canvas>
+      <div id="liveBar"><span id="liveMsg">Starting the camera…</span><span class="lb"><button class="pri" id="liveFreeze">Use this view</button><button class="sec" id="liveStop">Stop</button></span></div></div>
+    <div id="tip"></div>
+    <div id="busy"><span id="bmsg">Looking at your photo…</span><div class="bar"><i id="bbar"></i></div></div>
+  </div>
+  <div class="btns">
+    <label class="btn pri" for="shoot">Take photo</label>
+    <label class="btn sec" for="pickfile">Choose photo</label>
+    <button class="sec" id="liveBtn" style="grid-column:1/-1">Live camera</button>
+  </div>
+  <input id="shoot" type="file" accept="image/*" capture="environment">
+  <input id="pickfile" type="file" accept="image/*">
+  <div class="row">
+    <span>Detail</span>
+    <div class="seg" role="group" aria-label="Detail"><button id="mFast" aria-pressed="true">Fast</button><button id="mCare" aria-pressed="false">Careful</button></div>
+    <label for="op">Colour</label><input id="op" type="range" min="0" max="100" value="62">
+    <button id="again" class="sec" style="min-height:40px" disabled>Scan again</button>
+  </div>
+  <p class="note" id="note">Long-press the result to save it to your photos.</p>
+  <div class="next"><span></span><button class="pri" id="toVars">Continue</button></div>
+</div>
+<aside>
+  <div class="card">
+    <h2>Items that can shed microplastics</h2>
+    <ul id="items"><li class="note" style="display:block">Scan a photo to list them. The estimate uses only what's found in your photo.</li></ul>
+  </div>
+  <div class="card" id="pick"><div class="k">Tap the photo</div><p>Tap any area of the result to see what it is and what it's made of.</p></div>
+  <div class="card">
+    <h2>Materials in this photo</h2>
+    <p id="summary">Nothing scanned yet.</p>
+    <ul id="legend"></ul>
+  </div>
+</aside>
+</div>
+</section>
+
+<!-- ============ 2. VARIABLES ============ -->
+<section class="screen" id="variables" hidden>
+<header><h1>How is it used?</h1><p>Heat, time and contact area drive how many particles an item sheds. Adjust them to match how it's used here.</p></header>
+<div class="card" id="placeItemsCard">
+  <h2>Items found in your photo</h2>
+  <div class="chips" id="placeItems"></div>
+  <p class="note">Tap an item to set how it's used. Each one keeps its own settings.</p>
+</div>
+<div class="card">
+<form class="form" id="vars">
+  <label>Item<input id="vItem" type="text" placeholder="e.g. plastic food box"></label>
+  <label>Material<select id="vPoly"></select><small id="vPolyNote"></small></label>
+  <label>How it's used<select id="vUse"></select></label>
+  <label>Temperature <span class="val" id="vTempOut"></span><input id="vTemp" type="range" min="0" max="100" step="5"></label>
+  <label>Time per use, minutes<input id="vMin" type="number" min="0.5" max="600" step="0.5" inputmode="decimal"></label>
+  <label>Contact area, cm²<select id="vSize"></select><input id="vArea" type="number" min="1" max="500000" inputmode="numeric"><small>Area touching the food, drink or water.</small></label>
+  <label>Uses per week<input id="vFreq" type="number" min="0" max="100000" step="any" inputmode="decimal"></label>
+</form>
+</div>
+<div class="next"><button class="sec" data-back>Back</button><button class="pri" id="toEst">Estimate release</button></div>
+</section>
+
+<!-- ============ 3. ESTIMATE ============ -->
+<section class="screen" id="estimate" hidden>
+<header><h1 id="eTitle">Estimated release</h1><p id="eSub"></p></header>
+<div class="grid">
+<div>
+  <div class="card">
+    <div class="note">Microplastic particles per use</div>
+    <div class="big" id="ePer"></div>
+    <div class="kpis">
+      <div><b id="eWeek"></b><span>per week</span></div>
+      <div><b id="eYear"></b><span>per year</span></div>
+      <div><b id="eTemp"></b><span>if used at 25 °C instead</span></div>
+    </div>
+    <p class="note">An order-of-magnitude estimate from sample data, not a measurement. The studies counted particles with different methods and size cut-offs.</p>
+  </div>
+  <div class="card">
+    <h2>Everything in your photo</h2>
+    <p class="note" id="ePlaceSub"></p>
+    <div class="kpis"><div><b id="ePlaceWeek"></b><span>particles per week from the plastic and fabric found</span></div><div><b id="ePlacePerson"></b><span>per person per week</span></div></div>
+    <div class="bars" id="ePlaceBars" style="margin-top:12px"></div>
+  </div>
+  <div class="card"><h2>Heat matters most</h2><div class="bars" id="eHeat"></div></div>
+  <div class="card"><h2>Compared with the sample studies</h2><div class="bars" id="eCmp"></div><p class="note">Bars use a log scale: each step is ten times more.</p></div>
+</div>
+<aside>
+  <div class="card"><h2>What would cut it</h2><ul class="tips" id="eTips"></ul></div>
+  <div class="card"><h2>The model</h2><p class="note" id="eModel"></p><div class="scroll"><table id="eCoef"></table></div></div>
+  <div class="card">
+    <details><summary>Sample data used (<span id="dCount"></span> rows)</summary><div class="scroll"><table class="stack" id="dTable"></table></div></details>
+    <details><summary>Use your own data</summary>
+      <p class="note">Paste CSV with the columns item, polymer, use, tempC, minutes, areaCm2, particles, source. Use is one of hot-liquid, microwave, steeping, washing, or a new word for a new kind of use. Your rows are kept on this device and the model retrains straight away.</p>
+      <textarea id="dCsv" spellcheck="false"></textarea>
+      <div class="row"><button class="pri" id="dApply">Retrain with this data</button><button class="sec" id="dReset">Back to sample data</button></div>
+      <p class="note" id="dMsg"></p>
+    </details>
+  </div>
+</aside>
+</div>
+<div class="next"><button class="sec" data-back>Back</button><button class="pri" id="toHome">Continue to overview</button></div>
+</section>
+
+<!-- ============ 4. HOME ============ -->
+<section class="screen" id="home" hidden>
+<header><h1 id="hTitle">Overview</h1><p>Every pollution module for this place in one view. Readings marked sample are made up until sensors are connected.</p></header>
+<div class="grid">
+<div>
+  <div class="card">
+    <h2>Microplastics</h2>
+    <div class="kpis"><div><b id="hMpWeek">0</b><span>particles per week from the items in your photo</span></div><div><b id="hMpN">0</b><span>items tracked</span></div></div>
+    <div class="bars" id="hMpList" style="margin-top:12px"></div>
+    <div class="row"><button class="sec" id="hAnother">Estimate another item</button><button class="sec" id="hMpClear">Clear items</button></div>
+  </div>
+  <div class="card">
+    <h2>Radon <span class="pill" id="hRnFlag"></span></h2>
+    <div class="kpis"><div><b id="hRnNow"></b><span>latest, Bq/m³</span></div><div><b id="hRnAvg"></b><span>30-day average, Bq/m³</span></div></div>
+    <svg id="radonChart" role="img" aria-label="Radon readings over 30 days"></svg>
+    <p class="note" id="hRnMsg"></p>
+    <form class="row" id="rnForm"><label for="rnIn">Add a reading</label><input id="rnIn" type="number" min="0" max="5000" inputmode="numeric" placeholder="Bq/m³" style="width:130px"><button class="sec">Add</button><button type="button" class="sec" id="rnReset">Sample data</button></form>
+  </div>
+  <div class="card">
+    <h2>Quantum sensing <span class="pill tbd">Not defined yet</span></h2>
+    <p class="note">The target pollutant hasn't been chosen. This card will show its readings and flags once it is.</p>
+  </div>
+</div>
+<aside>
+  <div class="card"><h2>Do this first</h2><ul class="tips" id="hTips"></ul></div>
+  <div class="card">
+    <h2>Ask about your home</h2>
+    <div id="chatLog"><p>Ask anything about microplastics, radon or your results. I can see what's on this dashboard.</p></div>
+    <form class="chatrow" id="chatForm"><input id="chatIn" type="text" placeholder="Is my radon level safe?" aria-label="Your question"><button class="pri" id="chatGo">Ask</button></form>
+  </div>
+  <div class="card">
+    <h2>How iPolutWise fits together</h2>
+    <div class="arch" id="arch"></div>
+  </div>
+</aside>
+</div>
+<div class="next"><button class="sec" data-back>Back</button><button class="sec" id="restart">Start a new place</button></div>
+</section>
+
+</main>
+<script src="api.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="flow.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#vars input,#vars select,#people').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

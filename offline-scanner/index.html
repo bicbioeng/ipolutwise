@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#9b3df5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Material scanner</title>
+<meta name="claude:search" content="A phone web app that colour-codes a photo of a room by material: wood, metal, plastic, glass, fabric, paper, painted wall, ceiling, plants. It runs Meta's MaskFormer scene model in the browser, shows a legend with how much of the photo each material covers, and lets you tap any area to see what it is. Like a material segmentation or scene parsing demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#0e1116,#eef0f3);--mute:light-dark(#555b66,#9aa1ad);--card:light-dark(#f3f4f6,#171b22);--line:light-dark(#dfe2e7,#262c36);--acc:#9b3df5;--red:#e6261f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800}
+h2{font-size:20px;font-weight:800}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:16px 0 10px}
+@media(max-width:600px){h1{font-size:30px}header p{font-size:15px}}
+header p{margin:6px 0 0;color:var(--mute);max-width:66ch}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;padding-bottom:48px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:#0e1116;border-radius:16px;overflow:hidden;min-height:46vh;display:grid;place-items:center;margin-top:12px}
+#stage.has{min-height:0}
+.top{margin:0}.big{min-height:56px;font-size:18px;flex:1 1 160px;justify-content:center}
+.status{margin-top:12px;padding:12px 16px}
+#view{width:100%;height:auto;display:none;touch-action:manipulation;cursor:crosshair;-webkit-touch-callout:default}
+#empty{color:#eef0f3;text-align:center;padding:24px;display:grid;gap:12px;justify-items:center}
+#empty p{margin:0;color:#9aa1ad;max-width:38ch}
+button,.btn{font:600 16px/1 Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;position:relative}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.op{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:15px}
+input[type=range]{width:130px;accent-color:var(--acc)}
+aside{display:grid;gap:16px;align-content:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+#status{font-size:15px}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;background:var(--acc);width:0}
+.err{color:var(--red)}
+.muted{color:var(--mute);font-size:14px;margin:6px 0 0}
+#summary{margin:8px 0 0;font-size:15px}
+#summary b{font-size:20px}
+#legend{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+#legend button{width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-rows:auto 4px;gap:4px 10px;padding:8px 10px;min-height:52px;text-align:start;background:transparent;border-color:transparent}
+#legend button[aria-pressed=true]{border-color:var(--ink)}
+#legend .nm{display:grid;line-height:1.25}
+#legend small{color:var(--mute);font-weight:400;font-size:13px}
+#legend .pc{font-weight:800;font-size:17px}
+#legend .bar{grid-column:1/-1;background:var(--line);border-radius:2px;overflow:hidden}
+#legend .bar i{display:block;height:4px}
+.sw{width:18px;height:18px;border-radius:5px;display:inline-block;flex:none}
+#pick h3{font-size:26px;font-weight:800;text-transform:capitalize;margin-top:2px}
+.mat{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:18px}
+section.how{padding:0 16px 48px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.steps div{border-top:6px solid var(--c);padding-top:10px}
+.steps h3{font-size:17px;font-weight:800}
+.steps p{margin:6px 0 0;color:var(--mute);font-size:15px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Material scanner</h1>
+  <p>Take a photo of a room and every surface gets colour-coded by what it's made of. Meta's MaskFormer scene model runs on your phone; the photo is never uploaded.</p>
+</header>
+
+<main class="wrap">
+  <section>
+    <div class="row top">
+      <label class="btn pri big">Take photo<input id="shoot" type="file" accept="image/*" capture="environment"></label>
+      <label class="btn big">Choose photo<input id="pickfile" type="file" accept="image/*"></label>
+    </div>
+    <div id="stage">
+      <div id="empty">
+        <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><rect x="4" y="4" width="76" height="40" rx="6" fill="#ff8fc8"/><rect x="4" y="48" width="36" height="32" rx="6" fill="#ff8a1f"/><rect x="44" y="48" width="36" height="14" rx="5" fill="#9b3df5"/><rect x="44" y="66" width="36" height="14" rx="5" fill="#4a6fa5"/><rect x="12" y="12" width="22" height="24" rx="4" fill="#22d3e6"/><rect x="50" y="14" width="22" height="20" rx="4" fill="#ffe11a"/></svg>
+        <h2>Photograph a room</h2>
+        <p>Step back so walls, furniture and objects are all in the shot. Each material gets its own colour.</p>
+      </div>
+      <img id="view" alt="Photo colour-coded by material">
+    </div>
+    <div class="card status" aria-live="polite">
+      <div id="status">Downloading the scene model…</div>
+      <div class="prog"><i id="prog"></i></div>
+    </div>
+    <div class="row">
+      <span class="seg" role="group" aria-label="Detail"><button data-detail="384" aria-pressed="false">Fast</button><button data-detail="512" aria-pressed="true">Balanced</button><button data-detail="768" aria-pressed="false">Sharp</button></span>
+      <label class="op" for="op">Colour <input id="op" type="range" min="0.2" max="0.9" step="0.05" value="0.6"></label>
+      <label class="op"><input id="legendOn" type="checkbox" checked> Legend on photo</label>
+    </div>
+    <p class="muted">To save the result, long-press (phone) or right-click the picture.</p>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Materials in this photo</h2>
+      <p id="summary"></p>
+      <ul id="legend"><li class="muted">Take a photo to see the breakdown. Tap a material to show only that one.</li></ul>
+    </div>
+    <div class="card" id="pick"><h2>Tap any area</h2><p class="muted">See what the model thinks it is and which material that means.</p></div>
+  </aside>
+</main>
+
+<section class="how wrap">
+  <h2>How it works</h2>
+  <div class="steps">
+    <div style="--c:#ff8fc8"><h3>1. Read the whole scene</h3><p>A ResNet-50 backbone turns the frame into a grid of visual features.</p></div>
+    <div style="--c:#ff8a1f"><h3>2. Split it into parts</h3><p>MaskFormer's 100 queries each claim one region and name it, from 847 indoor and outdoor things: desk, wall, laptop, curtain, poster.</p></div>
+    <div style="--c:#9b3df5"><h3>3. Name the material</h3><p>Each thing maps to its usual material, so desk becomes wood and laptop becomes plastic. Edit materials.js to change any of them.</p></div>
+    <div style="--c:#5be04a"><h3>4. Count the plastic</h3><p>The legend shows how much of the view is plastic and fabric, the inputs for iPolutWise's release estimate.</p></div>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
